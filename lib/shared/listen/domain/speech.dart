@@ -4,10 +4,11 @@ abstract interface class ISpeech {
   Future<bool> canSpeak(String language);
 
   /// Says [texts] one after another in [language] at [rate], 1 the voice's own pace, in the best voice the phone has
-  /// for it, telling [onPart] the place in [texts] of each as it starts. The phone holds them all, so they go on with
-  /// the screen off (the owner, 2026-11-18); [title], the module's, names the reading where the phone shows it (Android's
-  /// notice, plan 18.1). Completes once the last is said, or they are stopped, or fail. [noticeLanguage], the app's own
-  /// language, is the one the phone's notice of the reading speaks; null leaves it to the phone (review 5 finding 8).
+  /// for it, telling [onPart] the place in [texts] of each as it starts. The phone holds them all, so on Android they
+  /// go on with the screen off (the owner, 2026-11-18); iOS pauses them when the app leaves the screen (App Review,
+  /// 2026-12-09). [title], the module's, names the reading where the phone shows it (Android's notice, plan 18.1).
+  /// Completes once the last is said, or they are stopped, or fail. [noticeLanguage], the app's own language, is the
+  /// one the phone's notice of the reading speaks; null leaves it to the phone (review 5 finding 8).
   Future<void> speak(
     List<String> texts, {
     required String language,

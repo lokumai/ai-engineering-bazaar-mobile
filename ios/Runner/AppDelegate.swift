@@ -439,6 +439,12 @@ final class Speech: NSObject, AVSpeechSynthesizerDelegate {
   /// Whether another app's sound paused the reading, which then reads on when that sound ends and iOS says it may.
   private var pausedBySound = false
 
+  /// The reading the Dart side last named, shown again when the app is back on the screen.
+  private var lastShown: (title: String, playing: Bool)?
+
+  /// Whether the app is off the screen: the home screen, another app or the lock screen.
+  private var offScreen = false
+
   init(messenger: FlutterBinaryMessenger) {
     channel = FlutterMethodChannel(name: Speech.channel, binaryMessenger: messenger)
     super.init()
@@ -450,6 +456,28 @@ final class Speech: NSObject, AVSpeechSynthesizerDelegate {
     NotificationCenter.default.addObserver(
       self, selector: #selector(routeChanged(_:)), name: AVAudioSession.routeChangeNotification,
       object: AVAudioSession.sharedInstance())
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(leftScreen), name: UIApplication.didEnterBackgroundNotification, object: nil)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(backOnScreen), name: UIApplication.willEnterForegroundNotification, object: nil)
+  }
+
+  /// The app left the screen, to the home screen, another app or the lock screen: the reading pauses where it was, as
+  /// the reader's own Pause does. The app has no audio background mode (App Review, guideline 2.5.4, 2026-12-09; the
+  /// owner: iOS reads only on the screen), so iOS would cut the voice soon after anyway; the reading also leaves the
+  /// lock screen, whose Play could not reach an app iOS has suspended, and the sound goes back to other apps.
+  @objc private func leftScreen() {
+    offScreen = true
+    pausedBySound = false
+    pauseReading()
+    showNow(title: nil, playing: false)
+  }
+
+  /// Back on the screen, the reading the Dart side last named is shown again, paused.
+  @objc private func backOnScreen() {
+    offScreen = false
+    guard let shown = lastShown else { return }
+    showNow(title: shown.title, playing: shown.playing)
   }
 
   /// A call, an alarm or another app took the sound: the reading stops, and the Dart side pauses where it was. When a
@@ -498,8 +526,18 @@ final class Speech: NSObject, AVSpeechSynthesizerDelegate {
     endAll()
   }
 
-  /// Names the reading to the lock screen and the headphones, [title] and whether it is [playing], or nothing.
+  /// Names the reading to the lock screen and the headphones, [title] and whether it is [playing], or nothing; off the
+  /// screen it is kept for the app's return and nothing is shown.
   private func show(title: String?, playing: Bool) {
+    lastShown = title.map { (title: $0, playing: playing) }
+    guard !offScreen else { return }
+    showNow(title: title, playing: playing)
+  }
+
+  private func showNow(title: String?, playing: Bool) {
+    // The screen stays on while the voice reads: the reading pauses once the screen locks, so the phone's auto-lock
+    // would cut it after a few idle seconds.
+    UIApplication.shared.isIdleTimerDisabled = title != nil && playing
     let center = MPRemoteCommandCenter.shared()
     guard let title else {
       MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
@@ -575,10 +613,17 @@ final class Speech: NSObject, AVSpeechSynthesizerDelegate {
       guard let id = arguments["id"] as? Int, let texts = arguments["texts"] as? [String], !texts.isEmpty,
         let tag = arguments["tag"] as? String, let voice = Speech.bestVoice(for: tag)
       else { return result(false) }
-      // Heard with the ring switch on silent and with the screen off, as a reader who taps Listen means to hear it;
-      // Info.plist's audio background mode keeps it going once the app leaves the screen. The sound is the app's alone,
-      // as a podcast's: other sound pauses rather than lowers, since iOS shows an app that mixes with others (as
-      // `.duckOthers` does) nowhere on the lock screen, the status bar or the headphones (plan 19.8).
+      guard !offScreen else {
+        // The app is off the screen, as when a call that ended says the reading may go on: nothing is said, and the
+        // player waits on its part until the reader is back (App Review, guideline 2.5.4, 2026-12-09).
+        channel.invokeMethod("interrupted", arguments: id)
+        end(id)
+        return result(true)
+      }
+      // Heard with the ring switch on silent, as a reader who taps Listen means to hear it; the app has no audio
+      // background mode, so the reading pauses once the app leaves the screen. The sound is the app's alone, as a
+      // podcast's: other sound pauses rather than lowers, since iOS shows an app that mixes with others (as
+      // `.duckOthers` does) nowhere in Control Center, the status bar or the headphones (plan 19.8).
       let session = AVAudioSession.sharedInstance()
       try? session.setCategory(.playback, mode: .spokenAudio, options: [])
       let active = (try? session.setActive(true)) != nil
