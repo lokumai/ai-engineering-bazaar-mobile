@@ -35,8 +35,9 @@ final class ListenSession extends Equatable {
 }
 
 /// The module read aloud by the phone's own voice (plan 15), for the whole app (the owner, 2026-11-18): it goes on
-/// with the screen off, and while the reader moves to another tab or module, where a bar over the navigation holds it;
-/// back on the module it is where the voice is. Started at a module's head, paused and played again, a part back or
+/// with the screen off on Android (iOS pauses it when the app leaves the screen, App Review 2026-12-09), and while the
+/// reader moves to another tab or module, where a bar over the navigation holds it; back on the module it is where the
+/// voice is. Started at a module's head, paused and played again, a part back or
 /// on, at another pace, and stopped; another module started takes its place.
 ///
 /// A module stopped, left paused for [restAfter], or put aside for another keeps its place, and started again it goes

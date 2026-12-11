@@ -9,8 +9,9 @@ import 'package:ai_engineering_bazaar/core/logging/app_logger.dart';
 /// TextToSpeech) and `AppDelegate.swift` (iOS's AVSpeechSynthesizer) answer: the app's own channel, as no speech
 /// plugin ships a Swift package and iOS takes no CocoaPods. Every voice is the phone's; nothing leaves it.
 ///
-/// A speak hands the phone every text at once, in the best voice it has for the language, so it reads on with the
-/// screen off (the owner, 2026-11-18). It carries an id, which the native side names back in `part` with the place of
+/// A speak hands the phone every text at once, in the best voice it has for the language, so Android reads on with
+/// the screen off (the owner, 2026-11-18); iOS pauses the reading when the app leaves the screen (App Review,
+/// 2026-12-09). It carries an id, which the native side names back in `part` with the place of
 /// each text as it starts, and in `done` once the last is said, or they are cut or failed, so the end of words cut by a
 /// stop is never taken for the end of the words after them. A call that fails is logged and reads as no voice, or as
 /// said.

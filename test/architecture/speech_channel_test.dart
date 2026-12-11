@@ -209,9 +209,21 @@ void main() {
     expect(dart, contains("MethodCall(method: 'part', arguments: {'id': final int id, 'index': final int index})"));
   });
 
-  test('iOS keeps reading with the screen off: the audio background mode', () {
+  // App Review rejected 1.0.0 (1) under guideline 2.5.4 (2026-12-09): an audio background mode with no audible content
+  // in the background. The owner: iOS reads only while the app is on the screen.
+  test('iOS has no audio background mode: Listen pauses off the screen and keeps the screen on while it reads', () {
     final plist = read('ios/Runner/Info.plist');
-    expect(plist, matches(RegExp(r'<key>UIBackgroundModes</key>\s*<array>\s*<string>audio</string>')));
+    expect(plist, isNot(contains('UIBackgroundModes')));
+
+    final ios = read('ios/Runner/AppDelegate.swift');
+    expect(ios, contains('selector: #selector(leftScreen), name: UIApplication.didEnterBackgroundNotification'));
+    expect(ios, contains('selector: #selector(backOnScreen), name: UIApplication.willEnterForegroundNotification'));
+    final left = RegExp(r'@objc private func leftScreen\(\) \{([\s\S]*?)\n  \}').firstMatch(ios)![1]!;
+    expect(left, contains('pauseReading()'), reason: 'the player pauses where it was');
+    expect(left, contains('showNow(title: nil, playing: false)'), reason: 'off the lock screen, the sound let go');
+    expect(ios, contains('guard !offScreen else { return }'), reason: 'nothing shown while off the screen');
+    expect(ios, contains('guard !offScreen else {\n        // The app is off the screen'), reason: 'nothing said');
+    expect(ios, contains('UIApplication.shared.isIdleTimerDisabled = title != nil && playing'));
   });
 
   test('the tags the Dart side speaks in are the content languages', () {
